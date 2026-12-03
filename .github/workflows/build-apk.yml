@@ -1,0 +1,45 @@
+# Builds a phone APK of this fork (with the camera rep counter) that you can download and install.
+# Run it from the Actions tab (Build APK → Run workflow), or it runs on every push to main.
+# The result is a debug build with its own package (ch.duartesantos.opengym.test), so it installs
+# next to the official openGym instead of replacing it. Download it from the run's Artifacts.
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: frontend
+      - name: Phone bundle + cap sync
+        run: npm run build:mobile
+        working-directory: frontend
+      - name: Debug APK
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon :app:assembleSideloadDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openGym-reps-camera-apk
+          path: frontend/android/app/build/outputs/apk/sideload/debug/*.apk
+          retention-days: 30

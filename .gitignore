@@ -56,3 +56,6 @@ frontend/ios/App/WatchCore/.build/
 /dist/
 .wrangler/
 .taste-skill/
+
+# MediaPipe Pose runtime and models, copied from node_modules by scripts/stage-pose.mjs
+frontend/public/mediapipe/

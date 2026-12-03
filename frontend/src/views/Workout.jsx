@@ -29,6 +29,8 @@ import Media from '../components/Media.jsx'
 import WorkoutScrollAnchor from '../components/WorkoutScrollAnchor.jsx'
 import WorkoutChips from '../components/WorkoutChips.jsx'
 import { filmSetSheet, SetVideoBadge, ActiveSetVideo } from '../components/SetVideo.jsx'
+import { repCamSheet } from '../components/RepCam.jsx'
+import { jointFor } from '../lib/rep-counter.ts'
 import { setVideoOf, filmTarget } from '../lib/set-videos.js'
 import { fmtClip } from '../lib/media-refs.js'
 import { supersetMeta } from '../lib/superset-meta.js'
@@ -720,6 +722,27 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       ],
     })
   }
+  // Count a set's reps with the camera (components/RepCam.jsx): the count lands in the set's reps
+  // and the set stays unticked, for you to check. Straight reps sets only: a per-side set logs each
+  // side on its own row, and a held or cardio set has no reps to count.
+  const canCountReps = mode === 'reps' && !perSide && !editing
+  const countWithCamera = i => {
+    const s = entry.sets[i]
+    if (!s) return
+    repCamSheet({
+      exId: entry.id, joint: jointFor(ex),
+      title: exerciseNameText(ex) + ' · ' + (isWarmupRow(s) ? t('Warm-up') : t('Set {0}', setNumOf(s, i))),
+      onUse: n => {
+        onField(i, 'r', n)
+        useUI.getState().toast(tn('{0} rep logged in set {1}', '{0} reps logged in set {1}', n, setNumOf(s, i)))
+      },
+    })
+  }
+  // The header's camera button counts the next set still to do (the last one when all are done).
+  const nextSetToCount = () => {
+    const open = entry.sets.findIndex(x => !x.done && !isWarmupRow(x))
+    return open >= 0 ? open : entry.sets.length - 1
+  }
   // The colour tags to pick from: each with its shape and name, the one on the set ticked.
   const tagSheet = (i, title) => {
     const cur = setTagOf(entry.sets[i])?.id || null
@@ -760,6 +783,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
             ? { icon: 'bolt', label: t('One more mini-set'), sub: t('+ Mini-set'), onClick: () => addBurstRow(i) }
             : { icon: 'bolt', label: t('Rest-pause burst'), sub: t('+ Burst'), onClick: () => addBurstRow(i) }),
           onCopySetAt && { icon: 'copy', label: t('Copy this set'), onClick: () => onCopySetAt(i) },
+          canCountReps && { icon: 'camera', label: t('Count reps with the camera'), sub: t('The phone counts while you lift'), onClick: () => countWithCamera(i) },
           // Your own form video (v1.4.4). Up here rather than under More: it is filmed while the
           // set happens, one tap from the number; once there is one, the same row plays it.
           !videosOn ? null : video
@@ -978,7 +1002,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       {thumb && <WorkoutThumb ex={ex} dense={dense} sayAs={exSay} onExpand={dense ? () => exerciseDetailSheet(ex) : () => update(s => { s.gifSize = 'full' })} />}
       <div style={{ flex: 1, minWidth: 0, fontSize: (compact || dense) ? 'var(--fs-body)' : 'var(--fs-title3)', fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.2 }} className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</div>
       <div className="row" style={{ gap: 2, flex: 'none' }}>
-        {entry.note && <button className="iconbtn" aria-label={inEx(t('Note'))} title={t('Note')} style={{ color: 'var(--acc-ink)' }}
+        {canCountReps && entry.sets.length > 0 && <button className="iconbtn" aria-label={inEx(t('Count reps with the camera'))} title={t('Count reps with the camera')}
+          onClick={() => countWithCamera(nextSetToCount())}><Icon name="camera" /></button>}
+        {entry.note &&<button className="iconbtn" aria-label={inEx(t('Note'))} title={t('Note')} style={{ color: 'var(--acc-ink)' }}
           onClick={() => exerciseNoteSheet(entryIdx)}><Icon name="note" /></button>}
         <button className="iconbtn" aria-label={inEx(t('More'))} title={t('More')} onClick={openMore}><Icon name="more" /></button>
       </div>
